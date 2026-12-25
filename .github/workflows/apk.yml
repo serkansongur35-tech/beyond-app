@@ -1,0 +1,39 @@
+name: Beyond
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Projeyi ac
+        run: |
+          test -f beyond.zip || { echo "beyond.zip bulunamadi. Deponun ana sayfasina yukle."; exit 1; }
+          mkdir uyg && unzip -q beyond.zip -d uyg
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Hazirla
+        working-directory: uyg
+        run: |
+          npm ci --no-audit --no-fund
+          npx cap sync android
+      - name: Derle
+        working-directory: uyg/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon -Psurum=${{ github.run_number }}
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Beyond-${{ github.run_number }}.apk"
+      - name: Yayinla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ github.run_number }}" "Beyond-${{ github.run_number }}.apk" --title "Beyond ${{ github.run_number }}" --notes "Telefondan APK dosyasina dokunup kur."
